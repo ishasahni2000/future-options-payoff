@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Options Payoff Analyser</title>
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 60px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+    header p {
+      margin-top: 8px;
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #1e2130;
+      border: 1px solid #2d3148;
+      border-radius: 16px;
+      padding: 36px 40px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    /* ── Section headings ── */
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 10px;
+      margin-top: 24px;
+    }
+    .section-label:first-child { margin-top: 0; }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      border: 2px dashed #334155;
+      border-radius: 12px;
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #38bdf8;
+      background: rgba(56,189,248,0.04);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .upload-icon {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+    .upload-zone p { color: #94a3b8; font-size: 0.9rem; }
+    .upload-zone strong { color: #38bdf8; }
+    #file-name {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #38bdf8;
+      min-height: 18px;
+    }
+
+    /* ── Inputs ── */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      font-weight: 500;
+    }
+    label span.req { color: #f87171; margin-left: 2px; }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      background: #0f1117;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+    input[type="number"]:focus,
+    input[type="text"]:focus,
+    select:focus {
+      border-color: #38bdf8;
+    }
+    select option { background: #1e2130; }
+    .hint { font-size: 0.78rem; color: #475569; margin-top: 2px; }
+
+    /* Two-column row */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 28px;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 13px 20px;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #btn-preview {
+      background: #1e3a5f;
+      color: #38bdf8;
+      border: 1px solid #1e4976;
+    }
+    #btn-preview:hover:not(:disabled) { background: #1a3352; }
+
+    #btn-generate {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      color: #0f1117;
+    }
+    #btn-generate:hover:not(:disabled) { opacity: 0.9; }
+
+    /* ── Status / error ── */
+    #status {
+      margin-top: 18px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    #status.info    { background: #1e3a5f; color: #7dd3fc; border: 1px solid #1e4976; }
+    #status.success { background: #14532d; color: #86efac; border: 1px solid #166534; }
+    #status.error   { background: #450a0a; color: #fca5a5; border: 1px solid #7f1d1d; }
+    #status.loading { background: #1e2749; color: #a5b4fc; border: 1px solid #2e3a6e; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(165,180,252,0.3);
+      border-top-color: #a5b4fc;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Divider ── */
+    hr { border: none; border-top: 1px solid #2d3148; margin: 20px 0; }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 40px;
+      color: #334155;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Options Payoff Analyser</h1>
+    <p>Upload your positions CSV, set parameters, and download a styled payoff workbook.</p>
+  </header>
+
+  <div class="card">
+
+    <!-- Step 1: Upload -->
+    <div class="section-label">1 · Upload Positions CSV</div>
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="csv-input" accept=".csv" />
+      <div class="upload-icon">📂</div>
+      <p>Drag &amp; drop your <strong>.csv</strong> file here, or click to browse</p>
+      <div id="file-name"></div>
+    </div>
+
+    <div id="status"></div>
+
+    <!-- Step 2: Load filters -->
+    <div class="btn-row" style="margin-top:16px;">
+      <button id="btn-preview" disabled>Load CSV &amp; Populate Filters</button>
+    </div>
+
+    <hr />
+
+    <!-- Step 3: Parameters -->
+    <div class="section-label">2 · Set Parameters</div>
+    <div class="field-group">
+
+      <div class="field">
+        <label for="nifty">Nifty Spot Price <span class="req">*</span></label>
+        <input type="number" id="nifty" placeholder="e.g. 23500" min="1" step="1" />
+        <span class="hint">Used to centre the payoff range (±700 / +600 in 100-pt steps)</span>
+      </div>
+
+      <div class="two-col">
+        <div class="field">
+          <label for="symbol">Symbol</label>
+          <select id="symbol">
+            <option value="">All symbols</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="client">Client</label>
+          <select id="client">
+            <option value="">All clients</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="hint" id="dropdown-hint" style="display:none;color:#38bdf8;">
+        ✓ Dropdowns populated from your CSV. Select to filter.
+      </div>
+
+    </div>
+
+    <!-- Generate button -->
+    <div class="btn-row">
+      <button id="btn-generate" disabled>⬇ Generate &amp; Download Excel</button>
+    </div>
+
+  </div>
+
+  <footer>No data is stored — files are processed in memory and discarded immediately.</footer>
+
+  <script>
+    const csvInput    = document.getElementById('csv-input');
+    const uploadZone  = document.getElementById('upload-zone');
+    const fileNameEl  = document.getElementById('file-name');
+    const niftyEl     = document.getElementById('nifty');
+    const symbolEl    = document.getElementById('symbol');
+    const clientEl    = document.getElementById('client');
+    const btnPreview  = document.getElementById('btn-preview');
+    const btnGenerate = document.getElementById('btn-generate');
+    const statusEl    = document.getElementById('status');
+    const dropHint    = document.getElementById('dropdown-hint');
+
+    // ── Drag & drop styling ──
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) {
+        csvInput.files = e.dataTransfer.files;
+        onFileSelected();
+      }
+    });
+
+    csvInput.addEventListener('change', onFileSelected);
+
+    function onFileSelected() {
+      const file = csvInput.files[0];
+      if (!file) return;
+      fileNameEl.textContent = `Selected: ${file.name}`;
+      btnPreview.disabled = false;
+      btnGenerate.disabled = false;
+      hideStatus();
+      // Reset dropdowns
+      resetDropdown(symbolEl, 'All symbols');
+      resetDropdown(clientEl, 'All clients');
+      dropHint.style.display = 'none';
+    }
+
+    // ── Status helpers ──
+    function showStatus(msg, type) {
+      statusEl.className = type;
+      statusEl.style.display = 'block';
+      statusEl.innerHTML = type === 'loading'
+        ? `<span class="spinner"></span>${msg}`
+        : msg;
+    }
+    function hideStatus() {
+      statusEl.style.display = 'none';
+      statusEl.className = '';
+    }
+
+    function resetDropdown(sel, placeholder) {
+      sel.innerHTML = `<option value="">${placeholder}</option>`;
+    }
+
+    function populateDropdown(sel, values, placeholder) {
+      resetDropdown(sel, placeholder);
+      values.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v; opt.textContent = v;
+        sel.appendChild(opt);
+      });
+    }
+
+    // ── Preview (populate filters) ──
+    btnPreview.addEventListener('click', async () => {
+      if (!csvInput.files[0]) return;
+      btnPreview.disabled = true;
+      showStatus('Reading CSV and extracting filters…', 'loading');
+
+      const fd = new FormData();
+      fd.append('csv_file', csvInput.files[0]);
+
+      try {
+        const res = await fetch('/preview', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          showStatus(`Error: ${data.error}`, 'error');
+        } else {
+          populateDropdown(symbolEl, data.symbols, 'All symbols');
+          populateDropdown(clientEl, data.clients, 'All clients');
+          dropHint.style.display = 'block';
+          showStatus(`Found ${data.symbols.length} symbol(s) and ${data.clients.length} client(s). Select filters below then generate.`, 'success');
+        }
+      } catch (err) {
+        showStatus('Network error — is the server running?', 'error');
+      } finally {
+        btnPreview.disabled = false;
+      }
+    });
+
+    // ── Generate ──
+    btnGenerate.addEventListener('click', async () => {
+      if (!csvInput.files[0]) { showStatus('Please select a CSV file first.', 'error'); return; }
+      const nifty = niftyEl.value.trim();
+      if (!nifty) { showStatus('Nifty spot price is required.', 'error'); return; }
+
+      btnGenerate.disabled = true;
+      btnPreview.disabled = true;
+      showStatus('Processing positions and building Excel workbook…', 'loading');
+
+      const fd = new FormData();
+      fd.append('csv_file', csvInput.files[0]);
+      fd.append('nifty', nifty);
+      fd.append('symbol', symbolEl.value);
+      fd.append('client', clientEl.value);
+
+      try {
+        const res = await fetch('/generate', { method: 'POST', body: fd });
+
+        if (!res.ok) {
+          const data = await res.json();
+          showStatus(`Error: ${data.error}`, 'error');
+          return;
+        }
+
+        // Trigger browser download
+        const blob = await res.blob();
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="?([^"]+)"?/);
+        const filename = match ? match[1] : 'payoff.xlsx';
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        showStatus(`✓ Download started: <strong>${filename}</strong>`, 'success');
+      } catch (err) {
+        showStatus('Network error — is the server running?', 'error');
+      } finally {
+        btnGenerate.disabled = false;
+        btnPreview.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
